@@ -1,0 +1,67 @@
+#include <WiFi.h>
+#include <PubSubClient.h>
+
+// WiFi credentials
+const char* ssid = "Vaibhav";
+const char* password = "12345678";
+
+// MQTT Broker details
+const char* mqtt_server = "broker.hivemq.com";  // Public broker
+const int mqtt_port = 1883;
+const char* topic = "esp32/voltage";
+
+WiFiClient espClient;
+PubSubClient client(espClient);
+
+// Function to connect WiFi
+void setup_wifi() {
+  delay(10);
+  WiFi.begin(ssid, password);
+  
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+  }
+}
+
+// Function to connect MQTT
+void reconnect() {
+  while (!client.connected()) {
+    if (client.connect("ESP32_Client")) {
+      // Connected
+    } else {
+      delay(2000);
+    }
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  setup_wifi();
+  
+  client.setServer(mqtt_server, mqtt_port);
+
+  randomSeed(micros()); // Seed random generator
+}
+
+void loop() {
+  if (!client.connected()) {
+    reconnect();
+  }
+  client.loop();
+
+  // Generate random voltage: 230.00 to 250.99
+  float voltage = 230.00 + (random(0, 2100) / 100.0);  
+  // 0–2099 → 0.00–20.99 → final range
+
+  // Convert to string with 2 decimal places
+  char voltage_str[10];
+  dtostrf(voltage, 6, 2, voltage_str);
+
+  // Publish to MQTT
+  client.publish(topic, voltage_str);
+
+  Serial.print("Published Voltage: ");
+  Serial.println(voltage_str);
+
+  delay(2000); // Publish every 2 sec
+}
